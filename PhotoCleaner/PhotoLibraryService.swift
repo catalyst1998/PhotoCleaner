@@ -8,8 +8,10 @@ protocol PhotoLibraryServicing {
     func requestAuthorization() async -> PhotoLibraryAuthorizationStatus
     func fetchAssets() async throws -> [PhotoLibraryAsset]
     func thumbnail(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> UIImage
+    func analysisImage(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> UIImage
     func livePhoto(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> PHLivePhoto
     func delete(_ asset: PhotoLibraryAsset) async throws
+    func delete(_ assets: [PhotoLibraryAsset]) async throws
 }
 
 final class PhotoLibraryService: NSObject, PhotoLibraryServicing {
@@ -105,6 +107,10 @@ final class PhotoLibraryService: NSObject, PhotoLibraryServicing {
         }
     }
 
+    func analysisImage(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> UIImage {
+        try await thumbnail(for: asset, targetSize: targetSize)
+    }
+
     func livePhoto(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> PHLivePhoto {
         guard asset.isLivePhoto else {
             throw PhotoLibraryError.livePhotoFailed("The asset is not a Live Photo.")
@@ -151,15 +157,21 @@ final class PhotoLibraryService: NSObject, PhotoLibraryServicing {
     }
 
     func delete(_ asset: PhotoLibraryAsset) async throws {
+        try await delete([asset])
+    }
+
+    func delete(_ assets: [PhotoLibraryAsset]) async throws {
+        guard !assets.isEmpty else { return }
+
         guard authorizationStatus().canLoadAssets else {
             throw PhotoLibraryError.notAuthorized(authorizationStatus())
         }
 
-        let phAsset = try resolveAsset(with: asset.id)
+        let phAssets = try assets.map { try resolveAsset(with: $0.id) }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.deleteAssets([phAsset] as NSArray)
+                PHAssetChangeRequest.deleteAssets(phAssets as NSArray)
             } completionHandler: { success, error in
                 if success {
                     continuation.resume()

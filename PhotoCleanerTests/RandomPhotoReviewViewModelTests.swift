@@ -350,14 +350,23 @@ private final class FakeDeckPhotoLibraryService: PhotoLibraryServicing {
         UIImage()
     }
 
+    func analysisImage(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> UIImage {
+        UIImage()
+    }
+
     func livePhoto(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> PHLivePhoto {
         throw PhotoLibraryError.livePhotoFailed("Fake service does not render Live Photos.")
     }
 
     func delete(_ asset: PhotoLibraryAsset) async throws {
+        try await delete([asset])
+    }
+
+    func delete(_ assetsToDelete: [PhotoLibraryAsset]) async throws {
         if let deleteError {
             throw deleteError
         }
-        assets.removeAll { $0.id == asset.id }
+        let assetIDs = Set(assetsToDelete.map(\.id))
+        assets.removeAll { assetIDs.contains($0.id) }
     }
 }

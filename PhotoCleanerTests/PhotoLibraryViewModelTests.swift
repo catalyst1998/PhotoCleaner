@@ -199,11 +199,19 @@ private final class FakePhotoLibraryService: PhotoLibraryServicing {
         throw PhotoLibraryError.thumbnailFailed("Fake service does not render thumbnails.")
     }
 
+    func analysisImage(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> UIImage {
+        throw PhotoLibraryError.thumbnailFailed("Fake service does not render analysis images.")
+    }
+
     func livePhoto(for asset: PhotoLibraryAsset, targetSize: CGSize) async throws -> PHLivePhoto {
         throw PhotoLibraryError.livePhotoFailed("Fake service does not render Live Photos.")
     }
 
     func delete(_ asset: PhotoLibraryAsset) async throws {
+        try await delete([asset])
+    }
+
+    func delete(_ assets: [PhotoLibraryAsset]) async throws {
         if let deleteError {
             throw deleteError
         }

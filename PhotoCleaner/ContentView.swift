@@ -1,75 +1,91 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var viewModel = RandomPhotoReviewViewModel()
+    @StateObject private var randomReviewViewModel = RandomPhotoReviewViewModel()
+    @StateObject private var duplicateReviewViewModel = DuplicatePhotoReviewViewModel()
     private let service = PhotoLibraryService()
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch viewModel.state {
-                case .checking, .loading:
-                    loadingView
-                case .needsPermission:
-                    permissionView
-                case .ready:
-                    RandomPhotoReviewDeckView(viewModel: viewModel, service: service)
-                case .empty(let status):
-                    emptyView(status: status)
-                case .complete:
-                    messageView(
-                        systemImage: "checkmark.circle",
-                        title: "Review Complete",
-                        message: "You finished this random batch."
-                    )
-                case .denied:
-                    messageView(
-                        systemImage: "lock.slash",
-                        title: "Photo Access Denied",
-                        message: "Enable photo access in Settings to start cleaning your library."
-                    )
-                case .restricted:
-                    messageView(
-                        systemImage: "lock.shield",
-                        title: "Photo Access Restricted",
-                        message: "Photo access is restricted on this device."
-                    )
-                case .error(let message):
-                    messageView(
-                        systemImage: "exclamationmark.triangle",
-                        title: "Photo Library Error",
-                        message: message
-                    )
-                }
-            }
-            .navigationTitle("PhotoCleaner")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        viewModel.startNewSession()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
+        TabView {
+            NavigationStack {
+                randomReviewContent
+                    .navigationTitle("PhotoCleaner")
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                randomReviewViewModel.startNewSession()
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            .accessibilityLabel("Start a new random review")
+                        }
                     }
-                    .accessibilityLabel("Start a new random review")
-                }
+                    .safeAreaInset(edge: .bottom) {
+                        if let notice = randomReviewViewModel.notice {
+                            Text(notice)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal)
+                                .padding(.vertical, 8)
+                                .background(.bar)
+                        }
+                    }
             }
-            .safeAreaInset(edge: .bottom) {
-                if let notice = viewModel.notice {
-                    Text(notice)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                        .background(.bar)
-                }
+            .tabItem {
+                Label("Random", systemImage: "shuffle")
+            }
+
+            NavigationStack {
+                DuplicatePhotoReviewView(viewModel: duplicateReviewViewModel, service: service)
+            }
+            .tabItem {
+                Label("Duplicates", systemImage: "square.stack.3d.up")
             }
         }
         .onAppear {
-            viewModel.start()
+            randomReviewViewModel.start()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            viewModel.refreshCurrentSession()
+            randomReviewViewModel.refreshCurrentSession()
+        }
+    }
+
+    @ViewBuilder
+    private var randomReviewContent: some View {
+        switch randomReviewViewModel.state {
+        case .checking, .loading:
+            loadingView
+        case .needsPermission:
+            permissionView
+        case .ready:
+            RandomPhotoReviewDeckView(viewModel: randomReviewViewModel, service: service)
+        case .empty(let status):
+            emptyView(status: status)
+        case .complete:
+            messageView(
+                systemImage: "checkmark.circle",
+                title: "Review Complete",
+                message: "You finished this random batch."
+            )
+        case .denied:
+            messageView(
+                systemImage: "lock.slash",
+                title: "Photo Access Denied",
+                message: "Enable photo access in Settings to start cleaning your library."
+            )
+        case .restricted:
+            messageView(
+                systemImage: "lock.shield",
+                title: "Photo Access Restricted",
+                message: "Photo access is restricted on this device."
+            )
+        case .error(let message):
+            messageView(
+                systemImage: "exclamationmark.triangle",
+                title: "Photo Library Error",
+                message: message
+            )
         }
     }
 
@@ -99,7 +115,7 @@ struct ContentView: View {
             }
 
             Button {
-                viewModel.requestAccess()
+                randomReviewViewModel.requestAccess()
             } label: {
                 Label("Allow Photo Access", systemImage: "checkmark.circle")
                     .frame(maxWidth: .infinity)
@@ -132,7 +148,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                viewModel.startNewSession()
+                randomReviewViewModel.startNewSession()
             } label: {
                 Label("New Random Batch", systemImage: "shuffle")
             }
