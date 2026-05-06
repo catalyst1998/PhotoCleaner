@@ -1,0 +1,49 @@
+schema: spec-driven
+
+context: |
+  Project: PhotoCleaner
+  Domain: iOS photo cleanup app for quickly reviewing, deleting, and organizing photos.
+  Tech stack: Swift, SwiftUI, Photos framework / PhotoKit.
+  Deployment target: iOS 17.6.
+
+  Product goals:
+  - Let users review a random batch of photos with a stacked, swipe-driven deck.
+  - Let users identify duplicate or near-duplicate photos and safely choose what to delete.
+
+  Architecture preferences:
+  - Prefer native iOS APIs and avoid third-party dependencies unless explicitly justified.
+  - Keep SwiftUI views focused on rendering and interaction.
+  - Put photo library authorization, asset fetching, thumbnail loading, deletion, deck state, and duplicate detection logic behind small testable Swift types.
+  - Prefer PHAsset local identifiers and Photos framework requests over copying images into app storage.
+  - Use thumbnails for browsing and only request larger images when needed.
+
+  Photo privacy and deletion rules:
+  - Request photo library authorization before reading photos.
+  - Support authorized, limited, denied, restricted, and notDetermined states.
+  - Handle limited library access, empty libraries, insufficient accessible photos, permission changes, deletion cancellation, and deletion failure.
+  - All photo deletion must go through Photos framework APIs and iOS system confirmation behavior.
+  - Never treat a photo as deleted in app state until the Photos deletion request succeeds.
+  - Never auto-delete without an explicit user gesture.
+  - Batch deletion flows must show the selected assets before requesting deletion.
+
+rules:
+  proposal:
+    - Keep proposals focused on one capability or foundation layer.
+    - Always include Motivation, Scope, Non-goals, Risks, and Open Questions.
+    - Explicitly mention user privacy, Photos permission states, and iOS deletion confirmation when the change touches the photo library.
+    - "Prefer the first capability changes in this order: add-photo-library-foundation, add-random-photo-review-deck, add-duplicate-photo-detection."
+  design:
+    - Include the main Swift types, view models, services, and state transitions introduced by the change.
+    - Describe how SwiftUI views stay separated from Photos framework side effects.
+    - Document error handling for denied permission, limited access, cancellation, deletion failure, and insufficient assets when relevant.
+    - Justify any third-party dependency and compare it with native iOS APIs.
+  specs:
+    - Use SHALL for required behavior and SHOULD for recommended behavior.
+    - Include scenarios for success paths and edge cases.
+    - For destructive actions, specify when app state is allowed to change and what happens if the user cancels.
+    - Keep duplicate photo requirements conservative unless the proposal explicitly covers false-positive handling.
+  tasks:
+    - Break work into implementation, UI, tests, and validation tasks.
+    - Include Info.plist privacy usage description work when a change reads or modifies the photo library.
+    - Include simulator/manual validation steps for Photos permission flows and deletion flows.
+    - Do not include unrelated refactors or visual redesign work unless required by the proposal.
