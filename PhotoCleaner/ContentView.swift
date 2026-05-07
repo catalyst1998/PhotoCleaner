@@ -1,36 +1,32 @@
 import SwiftUI
 
 struct ContentView: View {
+    private let service: PhotoLibraryService
+
+    @StateObject private var libraryViewModel = PhotoLibraryViewModel()
     @StateObject private var randomReviewViewModel = RandomPhotoReviewViewModel()
     @StateObject private var duplicateReviewViewModel = DuplicatePhotoReviewViewModel()
-    private let service = PhotoLibraryService()
+    @State private var didStartRandomPreload = false
+
+    init() {
+        let service = PhotoLibraryService()
+        self.service = service
+        _libraryViewModel = StateObject(wrappedValue: PhotoLibraryViewModel(service: service))
+        _randomReviewViewModel = StateObject(wrappedValue: RandomPhotoReviewViewModel(service: service))
+        _duplicateReviewViewModel = StateObject(wrappedValue: DuplicatePhotoReviewViewModel(service: service))
+    }
 
     var body: some View {
         TabView {
             NavigationStack {
-                randomReviewContent
-                    .navigationTitle("PhotoCleaner")
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                randomReviewViewModel.startNewSession()
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                            .accessibilityLabel("Start a new random review")
-                        }
-                    }
-                    .safeAreaInset(edge: .bottom) {
-                        if let notice = randomReviewViewModel.notice {
-                            Text(notice)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.horizontal)
-                                .padding(.vertical, 8)
-                                .background(.bar)
-                        }
-                    }
+                PhotoLibraryGridView(viewModel: libraryViewModel, service: service)
+            }
+            .tabItem {
+                Label("Library", systemImage: "photo.on.rectangle")
+            }
+
+            NavigationStack {
+                RandomPhotoReviewScreen(viewModel: randomReviewViewModel, service: service)
             }
             .tabItem {
                 Label("Random", systemImage: "shuffle")
@@ -44,22 +40,62 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            randomReviewViewModel.start()
+            guard !didStartRandomPreload else { return }
+            didStartRandomPreload = true
+            randomReviewViewModel.preloadIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            randomReviewViewModel.refreshCurrentSession()
+            guard didStartRandomPreload else { return }
+            randomReviewViewModel.preloadIfNeeded()
         }
+    }
+}
+
+private struct RandomPhotoReviewScreen: View {
+    @ObservedObject var viewModel: RandomPhotoReviewViewModel
+    let service: PhotoLibraryServicing
+
+    var body: some View {
+        randomReviewContent
+            .navigationTitle("Random")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        viewModel.startNewSession()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("Start a new random review")
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let notice = viewModel.notice {
+                    Text(notice)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                        .background(.bar)
+                }
+            }
+            .onAppear {
+                viewModel.preloadIfNeeded()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                viewModel.preloadIfNeeded()
+            }
     }
 
     @ViewBuilder
     private var randomReviewContent: some View {
-        switch randomReviewViewModel.state {
+        switch viewModel.state {
         case .checking, .loading:
             loadingView
         case .needsPermission:
             permissionView
         case .ready:
-            RandomPhotoReviewDeckView(viewModel: randomReviewViewModel, service: service)
+            RandomPhotoReviewDeckView(viewModel: viewModel, service: service)
         case .empty(let status):
             emptyView(status: status)
         case .complete:
@@ -115,7 +151,7 @@ struct ContentView: View {
             }
 
             Button {
-                randomReviewViewModel.requestAccess()
+                viewModel.requestAccess()
             } label: {
                 Label("Allow Photo Access", systemImage: "checkmark.circle")
                     .frame(maxWidth: .infinity)
@@ -148,7 +184,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                randomReviewViewModel.startNewSession()
+                viewModel.startNewSession()
             } label: {
                 Label("New Random Batch", systemImage: "shuffle")
             }

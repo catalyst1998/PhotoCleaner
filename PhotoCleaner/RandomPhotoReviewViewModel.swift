@@ -102,6 +102,16 @@ final class RandomPhotoReviewViewModel: ObservableObject {
         observeLibraryChanges()
     }
 
+    func preloadIfNeeded() {
+        switch state {
+        case .checking, .needsPermission, .empty, .denied, .restricted, .error:
+            startNewSession()
+            observeLibraryChanges()
+        case .loading, .ready, .complete:
+            observeLibraryChanges()
+        }
+    }
+
     func requestAccess() {
         Task {
             authorizationStatus = await service.requestAuthorization()
